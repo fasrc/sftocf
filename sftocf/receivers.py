@@ -94,9 +94,21 @@ def update_starfish_volume_information(sender, **kwargs):
 
 @receiver(allocation_activate)
 def update_allocation(sender, **kwargs):
-    '''update the allocation data when the allocation is activated.'''
+    '''update the allocation data when the allocation is activated.
+
+    Skips allocations with no Subdirectory: without a path there's no reliable way
+    to tell this allocation's Starfish data from another of the project's on the
+    same volume. Never writes the Subdirectory attribute itself.
+    '''
     logger.debug('allocation_activate signal received')
     allocation = kwargs['allocation_obj']
+    path = get_allocation_path(allocation)
+    if not path:
+        logger.info(
+            'Allocation has no Subdirectory; skipping allocation update. allocation_pk=%s',
+            allocation.pk
+        )
+        return
     volume_name = get_resource_starfish_name(allocation.resources.first())
     server = StarfishClient()
     if volume_name not in server.volumes:
@@ -107,20 +119,15 @@ def update_allocation(sender, **kwargs):
         return
     sf_redash_data = RedashDataPipeline(volume=volume_name)
     user_data, allocation_data = sf_redash_data.collect_sf_data_for_lab(
-        allocation.project.title, volume_name, get_allocation_path(allocation)
+        allocation.project.title, volume_name, path
     )
     if not allocation_data:
         logger.warning(
-            'No matching allocation found for the given data. project=%s volume=%s',
-            allocation.project.title, volume_name
+            'No Starfish data found for allocation; skipping allocation update. '
+            'allocation_pk=%s project=%s volume=%s path=%s',
+            allocation.pk, allocation.project.title, volume_name, path
         )
         return
-
-    subdir_type = AllocationAttributeType.objects.get(name='Subdirectory')
-    allocation.allocationattribute_set.get_or_create(
-        allocation_attribute_type_id=subdir_type.pk,
-        value=allocation_data[0]['path']
-    )
 
     allocation_query_match = AllocationQueryMatch(allocation, allocation_data, user_data)
 
