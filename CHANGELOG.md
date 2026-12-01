@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-01
+
 ### Changed
 - `RedashDataPipeline.collect_sf_data_for_lab`'s `path` argument is now
   optional (`path=False`), for groups that don't store allocation paths.
@@ -78,7 +80,8 @@ Starfish REST/Redash integration:
 - Fixed a stale `STORAGE_RESOURCES` reference that could return stale
   results.
 
-[Unreleased]: https://github.com/fasrc/sftocf/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/fasrc/sftocf/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/fasrc/sftocf/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/fasrc/sftocf/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/fasrc/sftocf/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/fasrc/sftocf/releases/tag/v1.0.0
