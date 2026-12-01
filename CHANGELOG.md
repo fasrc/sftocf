@@ -6,6 +6,27 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- `RedashDataPipeline.collect_sf_data_for_lab`'s `path` argument is now
+  optional (`path=False`), for groups that don't store allocation paths.
+  Without a path it matches on lab and volume alone, raising `ValueError` if
+  more than one Starfish entry matches.
+- The `allocation_activate` receiver now skips allocations with no
+  `Subdirectory` attribute, and no longer sets one from Starfish data.
+
+### Fixed
+- The `allocation_activate` receiver no longer adds a second `Subdirectory`
+  attribute to an allocation. It used the Starfish path as a `get_or_create`
+  lookup, so a path that differed from the stored one (e.g. a sibling
+  allocation's on the same volume) created a duplicate, which breaks
+  ColdFront's `Allocation.path`.
+- The `allocation_activate` receiver no longer writes another allocation's
+  usage onto a newly activated one. Given a path, `collect_sf_data_for_lab`
+  now only uses Starfish data at exactly that path (as the nightly pipeline
+  does) instead of the lab's only entry on the volume. When nothing matches,
+  for example a directory Starfish hasn't indexed yet, the update is skipped
+  and logged.
+
 ## [1.0.2] - 2026-11-24
 
 ### Fixed

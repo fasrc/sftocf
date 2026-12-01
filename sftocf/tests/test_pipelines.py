@@ -206,3 +206,48 @@ class ReturnUsageQueryDataTests(SimpleTestCase):
         usage_query = Mock()
         type(usage_query).result = PropertyMock(side_effect=TimeoutError('query took too long'))
         self.assertIsNone(pipeline.return_usage_query_data(usage_query))
+
+
+class CollectSfDataForLabTests(SimpleTestCase):
+    """collect_sf_data_for_lab must only return Starfish data for the allocation
+    asked about, never a sibling allocation of the same lab on the same volume."""
+
+    def setUp(self):
+        self.pipeline = object.__new__(pipelines.RedashDataPipeline)
+        self.pipeline.sf_usage_data = [
+            {'group_name': 'lab', 'volume': 'vol1', 'path': 'lab_old', 'total_size': 10},
+            {'group_name': 'other_lab', 'volume': 'vol1', 'path': 'lab_new', 'total_size': 99},
+        ]
+        self.pipeline.sf_user_data = [
+            {'username': 'u1', 'volume': 'vol1', 'path': 'lab_old', 'size_sum': 5},
+            {'username': 'u2', 'volume': 'vol1', 'path': 'lab_new', 'size_sum': 7},
+        ]
+
+    def test_path_set_sibling_is_lab_only_entry_returns_nothing(self):
+        """A just-created directory Starfish hasn't indexed yet must not get its
+        sibling's usage, even when the sibling's is the lab's only entry."""
+        users, totals = self.pipeline.collect_sf_data_for_lab('lab', 'vol1', 'lab_new')
+        self.assertEqual((users, totals), ([], []))
+
+    def test_path_set_matching_entry_returns_its_data(self):
+        users, totals = self.pipeline.collect_sf_data_for_lab('lab', 'vol1', 'lab_old')
+        self.assertEqual([t['total_size'] for t in totals], [10])
+        self.assertEqual([u['username'] for u in users], ['u1'])
+
+    def test_no_path_single_lab_volume_entry_returns_it_with_its_users(self):
+        """For groups that don't store paths: path defaults to False and the
+        match is on lab and volume alone."""
+        users, totals = self.pipeline.collect_sf_data_for_lab('lab', 'vol1')
+        self.assertEqual([t['path'] for t in totals], ['lab_old'])
+        self.assertEqual([u['username'] for u in users], ['u1'])
+
+    def test_no_path_no_lab_volume_entry_returns_nothing(self):
+        users, totals = self.pipeline.collect_sf_data_for_lab('lab', 'vol2')
+        self.assertEqual((users, totals), ([], []))
+
+    def test_no_path_multiple_lab_volume_entries_raises(self):
+        self.pipeline.sf_usage_data.append(
+            {'group_name': 'lab', 'volume': 'vol1', 'path': 'lab_other', 'total_size': 3}
+        )
+        with self.assertRaises(ValueError):
+            self.pipeline.collect_sf_data_for_lab('lab', 'vol1')

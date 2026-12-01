@@ -283,21 +283,33 @@ class RedashDataPipeline(UsageDataPipelineBase):
             d['volume'] = d.pop('vol_name')
         return allocation_usage
 
-    def collect_sf_data_for_lab(self, lab_name, volume_name, path):
-        """Collect user-level and allocation-level usage data for a specific lab."""
+    def collect_sf_data_for_lab(self, lab_name, volume_name, path=False):
+        """Collect user-level and allocation-level usage data for one of a lab's allocations.
+
+        With `path` (the allocation's Subdirectory), only Starfish entries at exactly that
+        path are used - the same (path, volume) match allocationquerymatches makes - so
+        another of the lab's allocations on the volume never stands in for this one. No
+        match returns ([], []): Starfish may not have indexed a just-created directory.
+
+        Without `path`, for groups that don't store allocation paths, the match is on
+        `lab_name` and `volume_name` alone. More than one matching entry is ambiguous and
+        raises ValueError.
+        """
         lab_allocation_data = [
             d for d in self.sf_usage_data
             if d['group_name'] == lab_name and d['volume'] == volume_name
         ]
-        if len(lab_allocation_data) > 1:
+        if path:
             lab_allocation_data = [d for d in lab_allocation_data if d['path'] == path]
-            if len(lab_allocation_data) == 0:
-                raise ValueError(f"cannot identify correct allocation for {lab_name} on {volume_name}")
+        elif len(lab_allocation_data) > 1:
+            raise ValueError(f"cannot identify correct allocation for {lab_name} on {volume_name}")
+        if not lab_allocation_data:
+            return [], []
 
-        try:
-            lab_user_data = [d for d in self.sf_user_data if d['volume'] == volume_name and d['path'] == path]
-        except IndexError:
-            lab_user_data = []
+        resolved_path = lab_allocation_data[0]['path']
+        lab_user_data = [
+            d for d in self.sf_user_data if d['volume'] == volume_name and d['path'] == resolved_path
+        ]
         return lab_user_data, lab_allocation_data
 
 
